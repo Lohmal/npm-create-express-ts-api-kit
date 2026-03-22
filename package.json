@@ -1,0 +1,30 @@
+{
+  "name": "create-express-ts-api-kit",
+  "version": "1.0.0",
+  "description": "Interactive CLI to scaffold an Express.js + TypeScript backend API",
+  "type": "module",
+  "bin": {
+    "create-express-ts-api": "./bin/create-express-ts-api.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "keywords": [
+    "express",
+    "typescript",
+    "scaffold",
+    "cli",
+    "api"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node ./bin/create-express-ts-api.js"
+  },
+  "dependencies": {
+    "chalk": "^5.4.1",
+    "inquirer": "^12.9.2"
+  }
+}
