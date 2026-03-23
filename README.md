@@ -1,48 +1,105 @@
 # create-express-ts-api-kit
 
-Interactive CLI to scaffold an Express + TypeScript backend API with optional modules and auth architectures.
+Interactive CLI to scaffold an Express + TypeScript backend API.
 
-## Features
+## Quick Start (npx)
 
-- Interactive project generator (or fully CLI-driven `--yes` mode)
-- Custom auth modes:
-	- `jwt_refresh`
-	- `session_only`
-	- `session_jwt`
-	- `session_jwt_refresh`
-- Auth transport modes:
-	- `cookie`
-	- `bearer`
-	- `dual`
-- Session storage options:
-	- `redis`
-	- `memory`
-	- `database`
-- Optional integrations:
-	- Prisma or Mongoose
-	- Redis
-	- Nodemailer
-	- Swagger
-	- i18n
-	- Docker
-	- MQTT / Socket.IO
+Use this command as the primary install/run flow:
 
-## Local Usage
-
-1. Install dependencies:
 ```bash
-npm install
+npx create-express-ts-api-kit@latest my-backend
 ```
 
-2. Run CLI interactively:
+Then follow prompts.
+
+To skip prompts and use flags:
+
 ```bash
-node ./bin/create-express-ts-api.js
+npx create-express-ts-api-kit@latest my-backend --yes --auth --auth-provider custom --auth-mode basic --auth-mechanism session_jwt --auth-transport dual --session-storage redis --database mongoose
 ```
 
-3. Or run with CLI flags:
+Alternative explicit bin usage:
+
 ```bash
-node ./bin/create-express-ts-api.js --project demo-api --yes --auth --auth-provider custom --auth-mode basic --auth-mechanism session_only --auth-transport dual --session-storage database --database prisma --prisma-version 6.19 --force
+npx --package create-express-ts-api-kit create-express-ts-api my-backend
 ```
+
+## What This CLI Can Generate
+
+- Express + TypeScript backend skeleton
+- Config, route index, global error handler, response helper
+- Optional health endpoints (basic or detailed)
+- Optional auth module
+- Optional Prisma or Mongoose setup
+- Optional Swagger/OpenAPI docs endpoint
+- Optional Redis integration
+- Optional Nodemailer helper
+- Optional Socket.IO and MQTT starter files
+- Optional Zod validation setup
+- Optional i18n error messages (TR/EN)
+- Optional Docker and docker-compose files
+- Optional GitHub Actions VPS deploy template
+- Optional sample users module (soft delete / restore)
+
+## Auth Architectures
+
+When `--auth-provider custom` is selected:
+
+- `jwt_refresh`
+  JWT access token + refresh token
+- `session_only`
+  Session-based auth, no JWT
+- `session_jwt`
+  Hybrid: JWT + session validation
+- `session_jwt_refresh`
+  Hybrid: JWT + session + refresh
+
+Auth transport modes:
+
+- `cookie`
+- `bearer`
+- `dual` (cookie + bearer)
+
+Session storage options (for session-based modes):
+
+- `redis`
+- `memory`
+- `database`
+
+## Database Modes
+
+- `none`
+- `mongoose` (MongoDB)
+- `prisma` (MongoDB with Prisma)
+
+If `auth-provider=authjs`, Prisma is enforced automatically.
+
+## Feature Flags in Interactive Mode
+
+The prompt flow can enable:
+
+- Health endpoint
+- Detailed health checks
+- Auth module and auth endpoints
+- Role mode and role list
+- Forgot/reset password flow
+- Email verification endpoints
+- Brute-force protection
+- Audit log service
+- Permission middleware (role + Prisma role-permission setup)
+- Socket.IO
+- MQTT
+- Redis integration
+- Nodemailer integration
+- Zod integration
+- Swagger docs
+- i18n errors
+- Docker files
+- GitHub workflow template
+- Soft-delete users module
+- Nodemon-based dev mode
+- Auto install dependencies
+- Auto init git
 
 ## CLI Options
 
@@ -68,50 +125,45 @@ node ./bin/create-express-ts-api.js --project demo-api --yes --auth --auth-provi
 --force
 ```
 
-## Nodemailer Template
+## Example Commands
 
-When Nodemailer is enabled, generated `src/lib/mailer.ts` includes:
-
-- `sendMail(...)`
-- `buildStandardEmailHtml(...)`
-- `sendTemplatedMail(...)`
-
-`buildStandardEmailHtml` is a standard starter HTML email template intended for user customization.
-
-## Publish to npm
-
-1. Login:
-```bash
-npm login
-```
-
-2. Bump version:
-```bash
-npm version patch
-```
-
-3. Dry-run package check:
-```bash
-npm pack
-```
-
-4. Publish:
-```bash
-npm publish --access public
-```
-
-## Use via npx
-
-If package name is `create-express-ts-api-kit`:
+Custom auth + hybrid session/jwt + dual transport:
 
 ```bash
-npx create-express-ts-api-kit@latest my-backend
+npx create-express-ts-api-kit@latest my-api --yes --auth --auth-provider custom --auth-mode basic --auth-mechanism session_jwt --auth-transport dual --session-storage redis --database mongoose --install --git
 ```
 
-If you want to explicitly run the bin command name:
+Role-based + Prisma + role-permission template:
 
 ```bash
-npx --package create-express-ts-api-kit create-express-ts-api my-backend
+npx create-express-ts-api-kit@latest my-rbac-api --yes --auth --auth-provider custom --auth-mode role --auth-mechanism session_jwt --auth-transport dual --session-storage database --database prisma --prisma-version latest --install
 ```
 
-If package name is scoped, use full scoped name in `npx`.
+AuthJS + Prisma:
+
+```bash
+npx create-express-ts-api-kit@latest my-authjs-api --yes --auth --auth-provider authjs --database prisma --prisma-version latest --install
+```
+
+Minimal API without auth:
+
+```bash
+npx create-express-ts-api-kit@latest my-minimal-api --yes --no-auth --database none --install
+```
+
+## After Generation
+
+```bash
+cd my-backend
+npm run dev
+```
+
+If Prisma is selected:
+
+```bash
+npx prisma generate
+```
+
+## Node Requirement
+
+- Node.js `>= 18`

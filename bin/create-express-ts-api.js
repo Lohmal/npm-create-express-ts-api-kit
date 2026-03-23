@@ -608,7 +608,10 @@ function normalizeAnswers(answers) {
   }
 
   const includeRolePermissions =
-    includeAuth && authMode === "role" && (database === "mongoose" || database === "prisma") && Boolean(answers.includeRolePermissions);
+    includeAuth &&
+    authMode === "role" &&
+    (database === "mongoose" || database === "prisma") &&
+    Boolean(answers.includeRolePermissions);
   const includeNodemailer =
     Boolean(answers.includeNodemailer) ||
     (includeAuth && authEndpoints.includes("forgot-password") && forgotPasswordByEmail);
@@ -671,7 +674,10 @@ function normalizeAnswers(answers) {
     includeAuditLog: Boolean(answers.includeAuditLog),
     includeBruteforce: Boolean(answers.includeBruteforce),
     includePermissionMiddleware:
-      authMode === "role" && Boolean(answers.includePermissionMiddleware) && database === "prisma" && includeRolePermissions,
+      authMode === "role" &&
+      Boolean(answers.includePermissionMiddleware) &&
+      database === "prisma" &&
+      includeRolePermissions,
     includeSoftDeleteUsers: Boolean(answers.includeSoftDeleteUsers),
     includeEmailVerification: Boolean(answers.includeEmailVerification),
     includeDetailedHealth: Boolean(answers.includeDetailedHealth),
@@ -2139,7 +2145,9 @@ function buildAuthRepositoryTs(options) {
       "export async function getSessionByToken(_accessToken: string) { return null; }",
       "export async function listUsers() { return []; }",
       "",
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   if (options.database === "prisma") {
@@ -2504,7 +2512,9 @@ function buildAuthServiceTs(options) {
       "export async function resetPassword(_token: string, _newPassword: string) { throw new Error('Auth module is disabled'); }",
       "export async function changeUserRole(_email: string, _newRole: string) { throw new Error('Auth module is disabled'); }",
       "",
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   const defaultRole =
@@ -2550,7 +2560,9 @@ function buildAuthServiceTs(options) {
     isRoleMode ? `const DEFAULT_ROLE = '${defaultRole}';` : "",
     "",
     "function toPublicUser(user: UserRecord) {",
-    isRoleMode ? "  return { id: user.id, email: user.email, role: user.role };" : "  return { id: user.id, email: user.email };",
+    isRoleMode
+      ? "  return { id: user.id, email: user.email, role: user.role };"
+      : "  return { id: user.id, email: user.email };",
     "}",
     "",
     isRoleMode ? "async function assertRoleExists(role: string) {" : "",
@@ -2696,7 +2708,9 @@ function buildAuthServiceTs(options) {
     "  return { email: updated.email };",
     "}",
     "",
-    isRoleMode && includes.has("change-role") ? "export async function changeUserRole(email: string, newRole: string) {" : "",
+    isRoleMode && includes.has("change-role")
+      ? "export async function changeUserRole(email: string, newRole: string) {"
+      : "",
     isRoleMode && includes.has("change-role") ? "  const user = await getUserByEmail(email);" : "",
     isRoleMode && includes.has("change-role") ? "  if (!user) throw new Error('User not found');" : "",
     isRoleMode && includes.has("change-role") ? "  await assertRoleExists(newRole);" : "",
@@ -2706,12 +2720,16 @@ function buildAuthServiceTs(options) {
       ? "  await logAuditEvent({ event: 'role_change', userId: user.id, email: user.email, metadata: { newRole } });"
       : "",
     isRoleMode && includes.has("change-role") ? "  const usersCount = (await listUsers()).length;" : "",
-    isRoleMode && includes.has("change-role") ? "  return { id: updated.id, email: updated.email, role: updated.role, usersCount };" : "",
+    isRoleMode && includes.has("change-role")
+      ? "  return { id: updated.id, email: updated.email, role: updated.role, usersCount };"
+      : "",
     isRoleMode && includes.has("change-role") ? "}" : "",
     "",
     usesRefresh ? "export async function refreshAccessToken(refreshToken: string) {" : "",
     usesRefresh ? "  try {" : "",
-    usesRefresh ? "    const decoded = jwt.verify(refreshToken, env.JWT_SECRET) as { sub: string; email: string };" : "",
+    usesRefresh
+      ? "    const decoded = jwt.verify(refreshToken, env.JWT_SECRET) as { sub: string; email: string };"
+      : "",
     usesRefresh && usesSession ? "    const session = await validateSessionByToken(refreshToken);" : "",
     usesRefresh && usesSession
       ? "    if (!session) throw new Error('Session not found or expired - refresh token invalid');"
@@ -2762,7 +2780,9 @@ function buildMongooseRoleRepositoryTs() {
     "  }",
     "}",
     "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function buildAuthControllerTs(options) {
@@ -3002,7 +3022,8 @@ function buildAuthMiddlewareTs(options) {
       "  const authHeader = req.headers.authorization ?? '';",
       "  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';",
       "  const sessionHeader = String(req.headers['x-session-token'] ?? '');",
-      "  const token = bearer || sessionHeader || readCookie(req, 'access_token') || readCookie(req, 'session_token');",
+      "  const cookieToken = readCookie(req, 'access_token') || readCookie(req, 'session_token');",
+      "  const tokenCandidates = [bearer, sessionHeader, cookieToken].filter(Boolean);",
     );
   } else {
     lines.push(
@@ -3050,7 +3071,61 @@ function buildAuthMiddlewareTs(options) {
     lines.push("}", "");
   }
 
-  if (options.authTransport !== "bearer") {
+  if (options.authTransport === "dual") {
+    lines.push(
+      '  if (tokenCandidates.length === 0) return res.status(StatusCodes.UNAUTHORIZED).json(createErrorResponse("Missing auth token"));',
+    );
+    if (usesJwt) {
+      if (usesSession) {
+        lines.push(
+          "  for (const candidate of tokenCandidates) {",
+          "    try {",
+          "      const payload = verifyToken(candidate);",
+          "      const session = await validateSessionByToken(candidate);",
+          "      if (!session) continue;",
+          "      req.user = payload;",
+          "      return next();",
+          "    } catch (_error) {",
+          "      continue;",
+          "    }",
+          "  }",
+          '  return res.status(StatusCodes.UNAUTHORIZED).json(createErrorResponse("Invalid token"));',
+          "}",
+          "",
+        );
+      } else {
+        lines.push(
+          "  for (const candidate of tokenCandidates) {",
+          "    try {",
+          "      req.user = verifyToken(candidate);",
+          "      return next();",
+          "    } catch (_error) {",
+          "      continue;",
+          "    }",
+          "  }",
+          '  return res.status(StatusCodes.UNAUTHORIZED).json(createErrorResponse("Invalid token"));',
+          "}",
+          "",
+        );
+      }
+    } else {
+      lines.push(
+        "  for (const candidate of tokenCandidates) {",
+        "    const session = await validateSessionByToken(candidate);",
+        "    if (!session) continue;",
+        isRoleMode
+          ? "    req.user = { sub: session.userId, email: '', role: String(req.session?.role ?? 'user') };"
+          : "    req.user = { sub: session.userId, email: '' };",
+        "    return next();",
+        "  }",
+        '  return res.status(StatusCodes.UNAUTHORIZED).json(createErrorResponse("Session not found"));',
+        "}",
+        "",
+      );
+    }
+  }
+
+  if (options.authTransport === "cookie") {
     lines.push(
       '  if (!token) return res.status(StatusCodes.UNAUTHORIZED).json(createErrorResponse("Missing auth token"));',
     );
@@ -3369,7 +3444,9 @@ function buildAuthValidationLibTs(options) {
       "",
       isRoleMode ? "export function validateChangeRoleInput(payload: unknown) {" : "",
       isRoleMode ? "  const body = (payload ?? {}) as { email?: string; newRole?: string };" : "",
-      isRoleMode ? "  return { email: normalizeEmail(String(body.email ?? '')), newRole: String(body.newRole ?? '') };" : "",
+      isRoleMode
+        ? "  return { email: normalizeEmail(String(body.email ?? '')), newRole: String(body.newRole ?? '') };"
+        : "",
       isRoleMode ? "}" : "",
       "",
       "export function validateVerifyEmailInput(payload: unknown) {",
@@ -3986,7 +4063,9 @@ function buildAuthSchemaTs(options) {
     "const emailValue = z.string().trim().transform((val) => normalizeEmail(val)).refine((val) => isValidEmail(val), { message: 'email is invalid' });",
     "const passwordValue = z.string().refine((val) => isStrongPassword(val), { message: 'password is too weak' });",
     "const resetTokenValue = z.string().trim().refine((val) => isValidResetToken(val), { message: 'token is invalid' });",
-    isRoleMode ? "const roleNameValue = z.string().trim().refine((val) => isValidRoleName(val), { message: 'role is invalid' });" : "",
+    isRoleMode
+      ? "const roleNameValue = z.string().trim().refine((val) => isValidRoleName(val), { message: 'role is invalid' });"
+      : "",
     isRoleMode ? "const roleValue = roleNameValue.optional();" : "",
     "",
     "export const authSchemas = {",
@@ -4018,7 +4097,9 @@ function buildAuthSchemaTs(options) {
     "  }).strict()",
     "};",
     "",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function buildSessionRepositoryTs(options) {
@@ -4095,10 +4176,14 @@ function buildSessionLibTs(options) {
 
 function buildDatabaseTs(options) {
   if (options.database === "mongoose") {
-    const roleSeedImport = options.includeAuth && options.authMode === "role" ? "import { seedRoles } from '../repositories/role.repository';" : "";
-    const roleSeedCall = options.includeAuth && options.authMode === "role"
-      ? `  await seedRoles([${options.roles.map((role) => `'${role}'`).join(", ")}]);`
-      : "";
+    const roleSeedImport =
+      options.includeAuth && options.authMode === "role"
+        ? "import { seedRoles } from '../repositories/role.repository';"
+        : "";
+    const roleSeedCall =
+      options.includeAuth && options.authMode === "role"
+        ? `  await seedRoles([${options.roles.map((role) => `'${role}'`).join(", ")}]);`
+        : "";
 
     return [
       "import mongoose from 'mongoose';",
@@ -4444,33 +4529,33 @@ function buildMailerTs() {
     "  const footerText = input.footerText ?? 'If you did not request this, you can safely ignore this e-mail.';",
     "  const actionSection =",
     "    input.actionLabel && input.actionUrl",
-    "      ? `<p style=\"margin:24px 0;\"><a href=\"${input.actionUrl}\" style=\"display:inline-block;padding:12px 18px;background:#1f2937;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;\">${input.actionLabel}</a></p>`",
+    '      ? `<p style="margin:24px 0;"><a href="${input.actionUrl}" style="display:inline-block;padding:12px 18px;background:#1f2937;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">${input.actionLabel}</a></p>`',
     "      : '';",
     "",
     "  return `",
     "<!doctype html>",
-    "<html lang=\"en\">",
+    '<html lang="en">',
     "  <head>",
-    "    <meta charset=\"utf-8\" />",
-    "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />",
+    '    <meta charset="utf-8" />',
+    '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
     "    <title>${input.title}</title>",
     "  </head>",
-    "  <body style=\"margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#111827;\">",
-    "    <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"padding:24px 0;\">",
+    '  <body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#111827;">',
+    '    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 0;">',
     "      <tr>",
-    "        <td align=\"center\">",
-    "          <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:640px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;\">",
+    '        <td align="center">',
+    '          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">',
     "            <tr>",
-    "              <td style=\"padding:24px;border-bottom:1px solid #f1f5f9;\">",
-    "                <h1 style=\"margin:0;font-size:22px;line-height:1.3;\">${input.title}</h1>",
+    '              <td style="padding:24px;border-bottom:1px solid #f1f5f9;">',
+    '                <h1 style="margin:0;font-size:22px;line-height:1.3;">${input.title}</h1>',
     "              </td>",
     "            </tr>",
     "            <tr>",
-    "              <td style=\"padding:24px;\">",
-    "                <p style=\"margin:0 0 12px;\">${greeting}</p>",
-    "                <p style=\"margin:0 0 12px;line-height:1.6;white-space:pre-line;\">${input.message}</p>",
+    '              <td style="padding:24px;">',
+    '                <p style="margin:0 0 12px;">${greeting}</p>',
+    '                <p style="margin:0 0 12px;line-height:1.6;white-space:pre-line;">${input.message}</p>',
     "                ${actionSection}",
-    "                <p style=\"margin:20px 0 0;color:#6b7280;font-size:13px;line-height:1.5;\">${footerText}</p>",
+    '                <p style="margin:20px 0 0;color:#6b7280;font-size:13px;line-height:1.5;">${footerText}</p>',
     "              </td>",
     "            </tr>",
     "          </table>",
