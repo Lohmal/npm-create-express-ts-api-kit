@@ -2372,6 +2372,12 @@ function buildAuthRepositoryTs(options) {
     "const users = new Map<string, UserRecord>();",
     "const resetTokens = new Map<string, ResetTokenRecord>();",
     options.includeEmailVerification
+      ? "// WARNING: In-memory email verification tokens are lost on restart."
+      : "",
+    options.includeEmailVerification
+      ? "// For production with Prisma, persist these to the database instead."
+      : "",
+    options.includeEmailVerification
       ? "const emailVerificationTokens = new Map<string, EmailVerificationRecord>();"
       : "",
     "const sessions = new Map<string, SessionRecord>();",
@@ -2712,10 +2718,7 @@ function buildAuthServiceTs(options) {
     usesRefresh ? "export async function refreshAccessToken(refreshToken: string) {" : "",
     usesRefresh ? "  try {" : "",
     usesRefresh ? "    const decoded = jwt.verify(refreshToken, env.JWT_SECRET) as { sub: string; email: string };" : "",
-    usesRefresh && usesSession ? "    const session = await validateSessionByToken(refreshToken);" : "",
-    usesRefresh && usesSession
-      ? "    if (!session) throw new Error('Session not found or expired - refresh token invalid');"
-      : "",
+    usesRefresh && usesSession ? "    // Note: Refresh tokens are verified via JWT only, not session lookup" : "",
     usesRefresh ? "    const user = await getUserByEmail(decoded.email);" : "",
     usesRefresh ? "    if (!user) throw new Error('User not found');" : "",
     usesRefresh
@@ -2832,13 +2835,13 @@ function buildAuthControllerTs(options) {
     includes.has("login") ? "    const { email, password } = validateLoginInput(req.body);" : "",
     includes.has("login") ? "    const result = await loginUser(email, password);" : "",
     includes.has("login") && useCookieTransport && usesJwt
-      ? "    if (result.token) res.cookie('access_token', result.token, { httpOnly: true, sameSite: 'lax' });"
+      ? "    if (result.token) res.cookie('access_token', result.token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });"
       : "",
     includes.has("login") && useCookieTransport && !usesJwt
-      ? "    if (result.sessionToken) res.cookie('session_token', result.sessionToken, { httpOnly: true, sameSite: 'lax' });"
+      ? "    if (result.sessionToken) res.cookie('session_token', result.sessionToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });"
       : "",
     includes.has("login") && useCookieTransport && usesRefresh
-      ? "    if (result.refreshToken) res.cookie('refresh_token', result.refreshToken, { httpOnly: true, sameSite: 'lax' });"
+      ? "    if (result.refreshToken) res.cookie('refresh_token', result.refreshToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });"
       : "",
     includes.has("login") && usesSession ? "    req.session.userId = result.user.id;" : "",
     includes.has("login") && usesSession && isRoleMode ? "    req.session.role = result.user.role;" : "",
@@ -3260,6 +3263,7 @@ function buildSessionTypesTs() {
     "declare module 'express-session' {",
     "  interface SessionData {",
     "    userId?: string;",
+    "    email?: string;",
     "    role?: string;",
     "  }",
     "}",
@@ -3602,6 +3606,8 @@ function buildBruteforceMiddlewareTs() {
     "import { env } from '../config/env';",
     "",
     "type Bucket = { count: number; resetAt: number };",
+    "// WARNING: In-memory storage does not scale across multiple server instances",
+    "// and is lost on server restart. For production, consider using Redis or a database.",
     "const buckets = new Map<string, Bucket>();",
     "",
     "function makeKey(req: Request) {",
@@ -4783,11 +4789,11 @@ function buildAuthJsRoutesTs() {
     "    });",
     "",
     "    res.status(StatusCodes.CREATED).json(",
-    "      createSuccessResponse({",
+    "      createSuccessResponse('User created successfully', {",
     "        id: user.id,",
     "        email: user.email,",
     "        name: user.name,",
-    "      }, 'User created successfully')",
+    "      })",
     "    );",
     "  } catch (error) {",
     "    next(error);",
